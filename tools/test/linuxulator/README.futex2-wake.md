@@ -1,6 +1,13 @@
 # FreeBSD Linuxulator — Linux 6.18 futex2 ABI, first four calls
 
-Development branch: `linuxulator/futex2-wake-454`.
+Original development branch: `linuxulator/futex2-wake-454`. The change was
+merged into this fork in [PR #1](https://github.com/ckcameron/freebsd-src/pull/1),
+commit `f65a1b3fdad35647c6bacedbb0ab6dc6cf4dfdf9`, based on upstream
+`36d9f18d390b9ba41af5211e253062db4edbab78`. Continue development from main.
+
+**Contents:** [Implementation](#implementation) · [ABI map](#abi-map) ·
+[Regeneration](#syscall-regeneration) · [Smoke tests](#linux-elf-conformance-smoke-tests) ·
+[Verification status](#verification-status)
 
 The changes register and provide candidate implementations for:
 
@@ -41,11 +48,52 @@ memory-policy options are rejected. Timeouts use the 64-bit Linux
 `__kernel_timespec` layout, even for Linux32, with overflow rejected where
 the native kernel time type cannot represent the timestamp.
 
-## Syscall regeneration (mandatory before merge)
+## ABI map
+
+```mermaid
+flowchart TD
+    A["Linux ELF: futex syscalls"] --> B["ABI-specific syscall dispatch"]
+    B --> C["Linuxulator: validate ABI / translate timeout"]
+    C --> D["Single-word wait / wake / requeue"]
+    C --> E["Vector wait: register up to 128 keys"]
+    D --> F["umtx key and queue chains"]
+    E --> F
+    F --> G["Group mutex / first awakened index"]
+    G --> E
+    D --> H["Linux return code"]
+    E --> H
+    classDef linux fill:#153b50,stroke:#50d5ed,color:#fff
+    classDef compat fill:#43306d,stroke:#ba96f8,color:#fff
+    classDef native fill:#174c3d,stroke:#6de0ac,color:#fff
+    class A,B linux
+    class C,D,E compat
+    class F,G,H native
+```
+
+The four ABI tables register the calls at the same numbers, but that does
+not establish binary compatibility or a bootable kernel on each target.
+
+| ABI table | Authoritative input |
+| --- | --- |
+| amd64 | [syscalls.master](../../../sys/amd64/linux/syscalls.master) |
+| amd64 Linux32 | [syscalls.master](../../../sys/amd64/linux32/syscalls.master) |
+| arm64 | [syscalls.master](../../../sys/arm64/linux/syscalls.master) |
+| i386 | [syscalls.master](../../../sys/i386/linux/syscalls.master) |
+
+Implementation entry points: [linux_futex.c](../../../sys/compat/linux/linux_futex.c),
+[linux_futex.h](../../../sys/compat/linux/linux_futex.h),
+[kern_umtx.c](../../../sys/kern/kern_umtx.c) and
+[umtxvar.h](../../../sys/sys/umtxvar.h).
+Generated files are review artifacts, not the place to add hand-maintained
+comments. The upstream [linux(4) manual](../../../share/man/man4/linux.4)
+continues to describe the subsystem generally; this guide documents only
+the fork's experimental changes.
+
+## Syscall regeneration
 
 Edit `syscalls.master` (the authoritative definitions); generated Linux
 syscall headers, tables, and DTrace descriptors were updated for review.
-**Regenerate on a native FreeBSD CURRENT build host, and check consistency.**
+**Regenerate on a native FreeBSD CURRENT build host, and check consistency before attempting to release this extension.**
 
 ```sh
 cd /usr/src
@@ -88,12 +136,19 @@ are necessary.
 - FreeBSD kernel/module build: **not executed**.
 - FreeBSD runtime validation: **not executed**.
 - Official FreeBSD syscall table regeneration: **not executed**.
-- Linux C smoke-test source compilation: **not yet verified**.
+- Linux 6.18.64, GCC 14.2.0: both test sources compiled with the commands above and both executables returned exit 0 (28 PASS assertions combined). This validates Linux reference behavior only, not the FreeBSD kernel.
+- Static source review: all four ABI master files and the checked-in syscall numbers, names, dispatch tables and tracing sources contain the four target entries. This is not generator verification.
 
-Keep this PR **draft**. Do not change `compat.linux.osrelease` or merge until
-the FreeBSD build, generator consistency, and Linuxulator runtime behavior
-have been verified.
+The next validation gate is a disposable FreeBSD CURRENT VM: regenerate the
+syscall artifacts, build a matching kernel and modules (see [build(7)](https://man.freebsd.org/cgi/man.cgi?query=build&sektion=7)
+and the [Handbook](https://docs.freebsd.org/en/books/handbook/kernelconfig/)),
+boot the resulting kernel, enable Linux binary compatibility as documented
+in linux(4), and run both Linux ELF executables. Include bounded race/stress
+and cross-process shared mappings, all target ABIs where available, and the
+known vector requeue limitation. Do not raise `compat.linux.osrelease` or
+represent the extension as production-ready before these gates pass.
 
-References: Linux v6.18 `kernel/futex/syscalls.c`,
-`kernel/futex/waitwake.c`, `kernel/futex/requeue.c`, and
-`include/uapi/linux/futex.h`.
+References: Linux v6.18 [syscalls.c](https://github.com/torvalds/linux/blob/v6.18/kernel/futex/syscalls.c),
+[waitwake.c](https://github.com/torvalds/linux/blob/v6.18/kernel/futex/waitwake.c),
+[requeue.c](https://github.com/torvalds/linux/blob/v6.18/kernel/futex/requeue.c), and
+[futex.h](https://github.com/torvalds/linux/blob/v6.18/include/uapi/linux/futex.h).

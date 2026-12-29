@@ -95,6 +95,9 @@ start(enum waiter_kind k)
     check("pthread_create", pthread_create(&th, NULL, waiter, NULL) == 0);
     while (atomic_load_explicit(&ready, memory_order_acquire) == 0)
         sched_yield();
+    /* ready signals entry into waiter(), not kernel queue registration.
+     * This settling delay is a smoke-test heuristic, not a race proof.
+     */
     nanosleep(&settle, NULL);
     return th;
 }
