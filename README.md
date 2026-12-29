@@ -1,3 +1,34 @@
+# Linuxulator development fork
+
+> [!WARNING]
+> Experimental FreeBSD source fork. Its futex2 extension is a candidate implementation, not an upstream release or complete Linux ABI compatibility claim.
+
+**Contents:** [Fork scope](#fork-scope) · [Documentation map](#documentation-map) · [FreeBSD source](#freebsd-source) · [Source roadmap](#source-roadmap)
+
+## Fork scope
+
+This fork explores newer Linux synchronization syscalls in the FreeBSD
+Linuxulator. The current extension is limited to futex2 syscall numbers
+449 and 454–456. The [original change](https://github.com/ckcameron/freebsd-src/pull/1)
+is on main; it still requires FreeBSD kernel build and runtime validation.
+See the [compatibility matrix, architecture, build and test guide](tools/test/linuxulator/README.futex2-wake.md)
+before evaluating the patch. In particular, vector-waiter requeue semantics
+are incomplete.
+
+## Documentation map
+
+| Area | Reference |
+| --- | --- |
+| Fork architecture, limitations, test commands | [Futex2 guide](tools/test/linuxulator/README.futex2-wake.md) |
+| Linux reference test sources | [Wake](tools/test/linuxulator/futex_wake_linux.c), [wait/waitv/requeue](tools/test/linuxulator/futex2_linux.c) |
+| Linuxulator manual | [linux(4)](share/man/man4/linux.4) |
+| Kernel source map | [sys/README.md](sys/README.md) |
+| Upstream reference | [FreeBSD source](https://github.com/freebsd/freebsd-src), [FreeBSD Handbook](https://docs.freebsd.org/en/books/handbook/), [FreeBSD manual pages](https://man.freebsd.org/) |
+
+This in-tree map is the fork's documentation entry point. The upstream
+documentation, source roadmap, copyright notices, and licensing below
+remain intact.
+
 FreeBSD Source:
 ---------------
 This is the top level of the FreeBSD source directory.

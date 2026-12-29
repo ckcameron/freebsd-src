@@ -1001,6 +1001,7 @@ linux_futex_requeue(struct thread *td, struct linux_futex_requeue_args *args)
 	    0 : FUTEX_SHARED;
 	fargs.requeue_futex2 = true;
 	fargs.val = args->nr_wake;
+	/* Reuse the legacy requeue argument slot for the count, not a timeout. */
 	fargs.ts = (struct timespec *)(uintptr_t)args->nr_requeue;
 	fargs.val3_compare = true;
 	fargs.val3 = (uint32_t)v[0].val;
